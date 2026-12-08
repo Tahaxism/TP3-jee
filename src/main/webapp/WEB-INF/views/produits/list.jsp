@@ -3,6 +3,7 @@
     pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 
 <c:set var="ctx" value="${pageContext.request.contextPath}" />
 
@@ -15,6 +16,20 @@
 <body>
 
     <h1>Catalogue des produits</h1>
+
+    <form action="${ctx}/produits" method="get">
+        <label for="q">Nom :</label>
+        <input type="search" id="q" name="q" value="${fn:escapeXml(q)}">
+        <label for="tri">Trier par :</label>
+        <select id="tri" name="tri">
+            <option value="nom" ${tri == 'nom' ? 'selected' : ''}>Nom</option>
+            <option value="prix" ${tri == 'prix' ? 'selected' : ''}>Prix croissant</option>
+            <option value="prix_desc" ${tri == 'prix_desc' ? 'selected' : ''}>Prix décroissant</option>
+            <option value="stock" ${tri == 'stock' ? 'selected' : ''}>Stock</option>
+        </select>
+        <button type="submit">Rechercher</button>
+        <a href="${ctx}/produits">Tout afficher</a>
+    </form>
 
     <c:if test="${not empty sessionScope.flash}">
         <p>
@@ -85,6 +100,14 @@
                                        value="${p.id}">
 
                                 <button type="submit">Supprimer</button>
+                            </form>
+
+                            <form action="${ctx}/ventes" method="post">
+                                <input type="hidden" name="produitId" value="${p.id}">
+                                <label for="quantite-${p.id}">Quantité :</label>
+                                <input type="number" id="quantite-${p.id}" name="quantite"
+                                       min="1" max="2147483647" value="1" required>
+                                <button type="submit">Vendre</button>
                             </form>
                         </td>
                     </tr>

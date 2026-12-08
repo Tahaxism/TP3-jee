@@ -2,8 +2,6 @@ package com.tp02.servlets;
 
 import java.io.IOException;
 
-import org.apache.catalina.valves.rewrite.RewriteCond;
-
 import jakarta.servlet.ServletException;
 
 import jakarta.servlet.annotation.WebServlet;

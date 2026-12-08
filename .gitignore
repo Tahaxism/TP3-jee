@@ -1,4 +1,6 @@
 /build/
+/target/
+/src/main/resources/db.properties
 *.class
 *.log
 .DS_Store
