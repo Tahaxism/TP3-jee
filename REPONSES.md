@@ -59,3 +59,35 @@ Sans désactiver l'autocommit, l'UPDATE est validé immédiatement. L'INSERT éc
 ### Question 4 : Pourquoi garder le prix unitaire dans vente ?
 
 Le prix d'un produit peut changer après la vente. On garde donc le prix appliqué au moment de la vente dans `prix_unitaire`. Sinon, une modification du prix du produit changerait aussi le montant calculé pour les anciennes ventes.
+
+# TP 5 — Réponses aux questions
+
+### Question 1 : Pourquoi injecter CatalogueService avec @EJB ?
+
+Avec `new CatalogueService()`, on crée un objet Java directement. Le conteneur ne réalise pas les injections : les DAO restent à `null`. Les transactions et le cycle de vie EJB ne sont pas gérés non plus.
+
+Avec `@EJB`, la servlet reçoit une référence vers le service géré par TomEE. Les appels passent par le conteneur, qui applique les injections et les transactions.
+
+### Question 2 : Où sont passés commit et rollback ?
+
+Dans le TP4, le DAO ouvrait une connexion et gérait lui-même la transaction. Dans le TP5, `VenteService.vendre()` diminue le stock puis enregistre la vente, sans appeler `commit()` ni `rollback()`.
+
+Les EJB utilisent par défaut le mode `REQUIRED`. TomEE démarre une transaction si nécessaire et la valide à la fin de l'appel. Une exception qui demande un rollback entraîne son annulation.
+
+Les deux DAO utilisent une DataSource avec `JtaManaged = true`. Même s'ils ouvrent chacun une connexion, TomEE les rattache au même contexte JTA. Quand `PanierService.commander()` appelle plusieurs fois `VenteService`, toutes les ventes participent donc à la transaction de la commande.
+
+### Question 3 : Quel est le rôle de @ApplicationException ?
+
+`RegleMetierException` est une exception non vérifiée. Avec `@ApplicationException(rollback = true)`, le conteneur la transmet à la servlet comme une exception métier et annule la transaction. Cette règle s'applique aussi à `StockInsuffisantException`, qui en hérite.
+
+Sans l'annotation, elle est traitée comme une exception système. Lors du test sur TomEE, la servlet reçoit `jakarta.ejb.EJBException`, dont la cause est `StockInsuffisantException`. Le conteneur annule la transaction et peut supprimer l'instance du bean concerné.
+
+Une exception vérifiée qui étend `Exception`, sans annotation, est une exception d'application qui ne demande pas de rollback par défaut. Dans un panier, les premières ventes pourraient alors être validées malgré le refus d'une ligne suivante. L'annotation avec `rollback = true` évite cette commande partielle.
+
+### Question 4 : Pourquoi créer le panier par session HTTP ?
+
+Une servlet est partagée par plusieurs utilisateurs. Si elle recevait un seul `PanierService` Stateful dans un champ `@EJB`, les utilisateurs passeraient par la même référence et pourraient partager le même panier.
+
+La recherche JNDI crée une référence Stateful pour chaque session HTTP. On la garde dans la session pour retrouver le même panier aux requêtes suivantes. Deux sessions avec des cookies distincts ont donc des paniers indépendants, même si elles utilisent le même compte de connexion.
+
+Après une commande réussie, `@Remove` supprime le bean et la servlet retire sa référence de la session. Si la commande est refusée, `retainIfException = true` conserve le bean et ses lignes pour permettre de corriger le panier.

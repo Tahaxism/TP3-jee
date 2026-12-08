@@ -12,4 +12,5 @@ public interface ProduitDao {
     Produit creer(Produit produit);
     void modifier(Produit produit);
     void supprimer(long id);
+    boolean diminuerStock(long id, int quantite);
 }

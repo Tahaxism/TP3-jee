@@ -9,9 +9,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import javax.sql.DataSource;
+
 import com.tp02.model.Produit;
 
+import jakarta.annotation.Resource;
+import jakarta.enterprise.context.ApplicationScoped;
+
+@ApplicationScoped
 public class ProduitDaoJdbc implements ProduitDao {
+    @Resource(name = "jdbc/boutique")
+    private DataSource dataSource;
+
     @Override
     public List<Produit> trouverTous() {
         return rechercher(null, null);
@@ -31,7 +40,7 @@ public class ProduitDaoJdbc implements ProduitDao {
         String sql = "SELECT id, nom, description, prix, stock FROM produit "
                 + "WHERE nom LIKE ? ORDER BY " + ordre + ", id ASC";
         List<Produit> produits = new ArrayList<>();
-        try (Connection connexion = FabriqueConnexion.getConnexion();
+        try (Connection connexion = dataSource.getConnection();
                 PreparedStatement requete = connexion.prepareStatement(sql)) {
             requete.setString(1, "%" + (motCle == null ? "" : motCle.trim()) + "%");
             try (ResultSet resultat = requete.executeQuery()) {
@@ -48,7 +57,7 @@ public class ProduitDaoJdbc implements ProduitDao {
     @Override
     public Optional<Produit> trouverParId(long id) {
         String sql = "SELECT id, nom, description, prix, stock FROM produit WHERE id = ?";
-        try (Connection connexion = FabriqueConnexion.getConnexion();
+        try (Connection connexion = dataSource.getConnection();
                 PreparedStatement requete = connexion.prepareStatement(sql)) {
             requete.setLong(1, id);
             try (ResultSet resultat = requete.executeQuery()) {
@@ -62,7 +71,7 @@ public class ProduitDaoJdbc implements ProduitDao {
     @Override
     public Produit creer(Produit produit) {
         String sql = "INSERT INTO produit (nom, description, prix, stock) VALUES (?, ?, ?, ?)";
-        try (Connection connexion = FabriqueConnexion.getConnexion();
+        try (Connection connexion = dataSource.getConnection();
                 PreparedStatement requete = connexion.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             requete.setString(1, produit.getNom());
             requete.setString(2, produit.getDescription());
@@ -84,7 +93,7 @@ public class ProduitDaoJdbc implements ProduitDao {
     @Override
     public void modifier(Produit produit) {
         String sql = "UPDATE produit SET nom = ?, description = ?, prix = ?, stock = ? WHERE id = ?";
-        try (Connection connexion = FabriqueConnexion.getConnexion();
+        try (Connection connexion = dataSource.getConnection();
                 PreparedStatement requete = connexion.prepareStatement(sql)) {
             requete.setString(1, produit.getNom());
             requete.setString(2, produit.getDescription());
@@ -102,7 +111,7 @@ public class ProduitDaoJdbc implements ProduitDao {
     @Override
     public void supprimer(long id) {
         String sql = "DELETE FROM produit WHERE id = ?";
-        try (Connection connexion = FabriqueConnexion.getConnexion();
+        try (Connection connexion = dataSource.getConnection();
                 PreparedStatement requete = connexion.prepareStatement(sql)) {
             requete.setLong(1, id);
             requete.executeUpdate();
@@ -118,5 +127,22 @@ public class ProduitDaoJdbc implements ProduitDao {
         return new Produit(resultat.getLong("id"), resultat.getString("nom"),
                 resultat.getString("description"), resultat.getBigDecimal("prix"),
                 resultat.getInt("stock"));
+    }
+
+    @Override
+    public boolean diminuerStock(long id, int quantite) {
+        if (quantite <= 0) {
+            return false;
+        }
+        String sql = "UPDATE produit SET stock = stock - ? WHERE id = ? AND stock >= ?";
+        try (Connection connexion = dataSource.getConnection();
+                PreparedStatement requete = connexion.prepareStatement(sql)) {
+            requete.setInt(1, quantite);
+            requete.setLong(2, id);
+            requete.setInt(3, quantite);
+            return requete.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new DonneesException("Impossible de diminuer le stock.", e);
+        }
     }
 }

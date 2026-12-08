@@ -2,23 +2,20 @@ package com.tp02.servlets;
 
 import java.io.IOException;
 
+import jakarta.ejb.EJB;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
-import ma.eniad.app.dao.StockInsuffisantException;
-import ma.eniad.app.dao.VenteDao;
+import ma.eniad.app.service.RegleMetierException;
+import ma.eniad.app.service.VenteService;
 
 @WebServlet("/ventes")
 public class VenteServlet extends HttpServlet {
 
-    private VenteDao dao;
-
-    @Override
-    public void init() {
-        dao = (VenteDao) getServletContext().getAttribute("venteDao");
-    }
+    @EJB
+    private VenteService ventes;
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
@@ -32,9 +29,9 @@ public class VenteServlet extends HttpServlet {
                 session.setAttribute("flash", "Choisissez un produit et une quantité entière positive.");
             } else {
                 try {
-                    dao.vendre(produitId, quantite);
+                    ventes.vendre(produitId, quantite);
                     session.setAttribute("flash", "Vente enregistrée avec succès.");
-                } catch (StockInsuffisantException e) {
+                } catch (RegleMetierException e) {
                     session.setAttribute("flash", e.getMessage());
                 }
             }

@@ -7,24 +7,21 @@ import java.util.Map;
 
 import com.tp02.model.Produit;
 
+import jakarta.ejb.EJB;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
-import ma.eniad.app.dao.ContrainteException;
-import ma.eniad.app.dao.ProduitDao;
+import ma.eniad.app.service.CatalogueService;
+import ma.eniad.app.service.RegleMetierException;
 
 @WebServlet("/produits")
 public class ProduitServlet extends HttpServlet {
 
-    private ProduitDao dao;
-
-    @Override
-    public void init() {
-        dao = (ProduitDao) getServletContext().getAttribute("produitDao");
-    }
+    @EJB
+    private CatalogueService catalogue;
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
@@ -41,7 +38,7 @@ public class ProduitServlet extends HttpServlet {
 
             req.setAttribute("q", q);
             req.setAttribute("tri", tri);
-            req.setAttribute("produits", dao.rechercher(q, tri));
+            req.setAttribute("produits", catalogue.lister(q, tri));
             req.getRequestDispatcher("/WEB-INF/views/produits/list.jsp").forward(req, resp);
 
         } else if ("new".equals(action)) {
@@ -51,7 +48,7 @@ public class ProduitServlet extends HttpServlet {
         } else if ("edit".equals(action)) {
             try {
                 long id = Long.parseLong(req.getParameter("id"));
-                Produit produit = dao.trouverParId(id).orElse(null);
+                Produit produit = catalogue.trouver(id).orElse(null);
                 if (produit == null) {
                     resp.sendError(HttpServletResponse.SC_NOT_FOUND);
                     return;
@@ -76,14 +73,14 @@ public class ProduitServlet extends HttpServlet {
         if ("delete".equals(req.getParameter("action"))) {
             try {
                 long id = Long.parseLong(req.getParameter("id"));
-                if (id <= 0 || dao.trouverParId(id).isEmpty()) {
+                if (id <= 0 || catalogue.trouver(id).isEmpty()) {
                     resp.sendError(HttpServletResponse.SC_NOT_FOUND);
                     return;
                 }
                 try {
-                    dao.supprimer(id);
+                    catalogue.supprimer(id);
                     req.getSession().setAttribute("flash", "Produit supprimé avec succès.");
-                } catch (ContrainteException e) {
+                } catch (RegleMetierException e) {
                     req.getSession().setAttribute("flash", e.getMessage());
                 }
                 resp.sendRedirect(req.getContextPath() + "/produits");
@@ -113,7 +110,7 @@ public class ProduitServlet extends HttpServlet {
         if (idStr != null && !idStr.trim().isEmpty()) {
             try {
                 id = Long.parseLong(idStr.trim());
-                if (id <= 0 || dao.trouverParId(id).isEmpty()) {
+                if (id <= 0 || catalogue.trouver(id).isEmpty()) {
                     resp.sendError(HttpServletResponse.SC_NOT_FOUND);
                     return;
                 }
@@ -166,12 +163,12 @@ public class ProduitServlet extends HttpServlet {
 
         Produit produit = new Produit(id, nom, description, prix, stock);
         HttpSession session = req.getSession();
-        if (id == null) {
-            dao.creer(produit);
-            session.setAttribute("flash", "Produit ajouté avec succès.");
-        } else {
-            dao.modifier(produit);
-            session.setAttribute("flash", "Produit modifié avec succès.");
+        try {
+            catalogue.enregistrer(produit);
+            session.setAttribute("flash", id == null ? "Produit ajouté avec succès."
+                    : "Produit modifié avec succès.");
+        } catch (RegleMetierException e) {
+            session.setAttribute("flash", e.getMessage());
         }
         resp.sendRedirect(req.getContextPath() + "/produits");
     }

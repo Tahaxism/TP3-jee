@@ -1,5 +1,6 @@
 package ma.eniad.app.dao;
 
 public interface VenteDao {
-    void vendre(long produitId, int quantite);
+    void enregistrer(long produitId, int quantite);
+    long compterPourProduit(long produitId);
 }

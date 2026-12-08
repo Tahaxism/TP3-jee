@@ -39,6 +39,7 @@
     </c:if>
 
     <a href="${ctx}/produits?action=new">Ajouter produit</a>
+    <a href="${ctx}/panier">Mon panier</a>
 
     <c:if test="${not empty produits}">
         <table border="1">
@@ -108,6 +109,15 @@
                                 <input type="number" id="quantite-${p.id}" name="quantite"
                                        min="1" max="2147483647" value="1" required>
                                 <button type="submit">Vendre</button>
+                            </form>
+
+                            <form action="${ctx}/panier" method="post">
+                                <input type="hidden" name="action" value="ajouter">
+                                <input type="hidden" name="produitId" value="${p.id}">
+                                <label for="panier-quantite-${p.id}">Quantité :</label>
+                                <input type="number" id="panier-quantite-${p.id}" name="quantite"
+                                       min="1" max="2147483647" value="1" required>
+                                <button type="submit">Au panier</button>
                             </form>
                         </td>
                     </tr>
